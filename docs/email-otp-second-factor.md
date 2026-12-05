@@ -133,9 +133,22 @@ Implementation deltas from the decisions above:
 
 Verification (2026-11-22): per-member `dart analyze --fatal-infos` clean and `flutter test` green — domain 14, data 135, design_system 41, client 18, trainer 7 (215 tests), including new suites for the OTP transport mapping, claims/freshness, both gates, the boot stage, the 12-locale parity and widget tests for the code entry, sign-in code screen and Security page. No device or emulator run and no Firebase deploy were performed.
 
+## Live E2E result — `myfitness-test` (2026-12-05)
+
+Ran against the deployed Phase 1 callables in `myfitness-test` (`europe-west2`), the coach webapp on `coach.test01.uppra.app`, and the trainer app (`app.uppra.test01.coach`) on the Pixel_8 emulator. Disposable accounts (`marctaaib+uppra-otp-*@gmail.com`): one staff account carrying `ops_staff` for the admin paths, one web target, one REST target, one mobile target. Codes were recovered server-side by matching the stored challenge hashes against the `serverSecrets/otpPepper` HMAC, so no mailbox access was needed; actual email delivery was not re-validated (Phase 1 covered the send).
+
+- Web UI (target A, full flow): enable via password re-auth and enroll code; gate on a new device; wrong code rejected; correct code verifies and the shell loads; trusted device skips the gate on the next sign-in; backup-code entry (invalid then valid); 30-day trusted-until shown; remaining count 9; resend cooldown; disable with code, sign-out everywhere, and a post-disable sign-in without the gate. REST confirmed OTP off afterwards and an old backup code refused with `failed-precondition`.
+- Mobile (trainer app, target C): password sign-in lands on the code stage ("Two-step verification"), the emailed code verifies, and the app clears to "No workspace yet". Trusted-device skip on a second mobile sign-in was not re-exercised on the device (covered on web and over REST); the second OTP send would also have hit the per-account hourly send cap.
+- REST (target B, 37 checks green): enrollment + 10 backup codes; status; untrusted new device; sign-in challenge; wrong code (`attemptsRemaining` 4); correct verify; device trusted; backup code on a third device with remaining 9; regeneration returning a fresh 10 and resetting the count; email change to a plus-addressed alias with `verificationRequired`, Auth email updated and unverified; admin deny for a non-staff token; single-device revoke (1) leaving the others; revoke-all (2) leaving none; admin disable clearing the security doc's codes and devices and the account's OTP claims; audit rows `otp.enabled`, `otp.backupCodesRegenerated`, `account.emailChanged`, two `otp.trustedDevicesRevoked`, and `otp.adminDisabled` with the staff actor.
+
+Findings (no product changes):
+
+- The stale-session guard is claim-based (`otp_at >= auth_time`). After `checkTrustedDevice` stamps the account, the client must refresh its ID token before a `backup_codes`/`email_change` start — the web and mobile clients already do; the REST driver initially did not and was corrected (stamp → Secure Token refresh → start).
+- `adminRevokeTrustedDevices` on an unknown uid answered `ok` with `revoked: 0` at E2E time; the Phase 4 backend change now maps it to `not-found`.
+
 ## Phase 4 scope — myfitness-admin-webapp (2026-11-22)
 
-Status: scoped, not built. The repository does not exist yet.
+Status: backend implemented 2026-12-05 on `offset-feature-01` (contract 0.21.0, `adminGetOtpStatus`, revoke not-found alignment, `auditLogs` index) — deploys with the next offset push. Admin app not built; the repository exists with the spec copy + README only.
 
 ### Decisions
 
@@ -146,17 +159,17 @@ Status: scoped, not built. The repository does not exist yet.
 | Read depth | New admin read callable plus contract DTOs. Summary-only was rejected because the admin requirements need the device list, last trust date and a real email. |
 | Access | Google sign-in only; server-side `ops_staff` check on every callable (already in the backend). English-only internal UI. |
 
-### Backend additions (ship before the admin app)
+### Backend additions (implemented 2026-12-05 — contract 0.21.0)
 
-- Contract 0.18.0 (additive; 0.17.0 is already published with the OTP surface, and the clients' 0.15.1 pins plus the hand-mirrored mobile DTOs are unaffected):
+- Contract 0.21.0 (additive; 0.20.0 is already published with the OTP surface, and the clients' 0.15.1 pins plus the hand-mirrored mobile DTOs are unaffected):
   - `AdminGetOtpStatusRequest { uid?; email? }` — exactly one; email resolved with Admin SDK `getUserByEmail`.
   - `AdminGetOtpStatusResponse { uid; email; emailVerified; accountCreatedAt; lastSignInAt; otp: { enabled; enabledAt; emailAtEnrollment; backupCodesRemaining }; devices: AdminOtpDevice[]; audit: AdminOtpAuditRow[] }`.
   - `AdminOtpDevice { deviceId; app: OtpAppSurface | null; createdAt; lastSeenAt; trustedUntil }`.
   - `AdminOtpAuditRow { action; actor; at; reason }` — the most recent 20 `auditLogs` rows whose `target` is `users/{uid}`; `reason` is lifted from the stored `after.reason` by the backend.
-- Callable `adminGetOtpStatus` in `src/infra/functions/otp.ts`, same guard as the other two admin callables (`canAdministerOtp(roleFromClaims(token))`, `ops_staff` only — `platform_owner` stays out, per Decision 11). Unknown uid or email maps to `not-found`. Reads are not written to `auditLogs` (log line only).
-- Response whitelisting: the callable must never return backup-code hashes, challenge documents, claims, or `serverSecrets`; only the fields above are projected from `userSecurity/{uid}` and its `devices` subcollection.
-- `auditLogs` query needs a composite index on `target` + `at` (descending) — add it to the backend's index config in the same change.
-- Small alignment fix while in the file: `adminRevokeTrustedDevices` currently accepts any uid; make it verify the account with `getUser` and map `auth/user-not-found` to `not-found`, matching `adminDisableOtp`.
+- Callable `adminGetOtpStatus` in `src/infra/functions/otp.ts`, same guard as the other two admin callables (`canAdministerOtp(roleFromClaims(token))`, `ops_staff` only — `platform_owner` stays out, per Decision 11). Unknown uid or email maps to `not-found`; both or neither supplied maps to `invalid-argument`. Reads are not written to `auditLogs` (log line only). Pure guard/lookup/projection logic sits in `src/domain/otpAdmin.ts` (`authorizeAdminOtp`, `parseAdminOtpLookup`, `projectAdminOtpStatus`) and is unit-tested in `tests/otpAdmin.spec.ts` (14 cases).
+- Response whitelisting: the callable must never return backup-code hashes, challenge documents, claims, or `serverSecrets`; only the fields above are projected from `userSecurity/{uid}` and its `devices` subcollection, and tests assert hash/ms fields are dropped.
+- `auditLogs` query needs a composite index on `target` + `at` (descending) — added to `firestore.indexes.json` in the same change.
+- Small alignment fix while in the file: `adminRevokeTrustedDevices` now verifies the account with `getUser` and maps `auth/user-not-found` to `not-found`, sharing the `requireExistingAccount` helper with `adminDisableOtp` (previously returned `ok` with `revoked: 0` for an unknown uid).
 
 ### Admin app shape
 
@@ -175,7 +188,7 @@ Status: scoped, not built. The repository does not exist yet.
 ### Environments and rollout
 
 - `myfitness-test` first, with App Check in monitoring mode (separate reCAPTCHA Enterprise site key registered for the admin host; the trainer key is not reused). Production mirrors later through the same App Hosting + secret layout.
-- Rollout order: backend contract 0.18.0 + callable deploy → admin app deploy. Steps 1–3 (webapp, mobile, backend) are untouched; the contract change is additive.
+- Rollout order: backend contract 0.21.0 + callable deploy → admin app deploy. Steps 1–3 (webapp, mobile, backend) are untouched; the contract change is additive.
 
 ### Test plan
 
