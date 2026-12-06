@@ -1,8 +1,8 @@
 # myfitness-admin-webapp
 
-Internal ops console for MyFitness/Uppra. **Status: scoped 2026-11-22, not built** — this repository
-currently holds only the scaffold and the governing spec. Decisions are registered in
-`myfitness-api-backend/docs/decisions/README.md` (entries 89 and 90).
+Internal ops console for MyFitness/Uppra. **Status: scoped 2026-11-22 — docs only, no application
+code yet.** This repository currently holds the scaffold and the governing spec. Decisions are
+registered in `myfitness-api-backend/docs/decisions/README.md` (entries 89 and 90).
 
 ## Scope (v1)
 
@@ -47,12 +47,11 @@ re-synced.
 
 ## Backend prerequisites
 
-Already live in `myfitness-test`: `adminDisableOtp`, `adminRevokeTrustedDevices`, plus the six
-coach-facing OTP callables (contract 0.17.0).
-
-Still required: an `adminGetOtpStatus` read callable and its DTOs (contract 0.18.0), because nothing
-today returns the device list, enrollment date, email at enrollment or last-trust date to an
-operator.
+All live in `myfitness-test`: `adminGetOtpStatus`, `adminDisableOtp` and
+`adminRevokeTrustedDevices` (contract **0.21.0** — `AdminGetOtpStatusRequest/Response`,
+`AdminOtpDevice`, `AdminOtpAuditRow`), plus the six coach-facing OTP callables (contract 0.17.0).
+The Phase 4 section of the spec is the functional contract for this app; what remains is the
+application itself.
 
 ## Repository conventions
 
