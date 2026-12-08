@@ -25,7 +25,7 @@ Decision 18), admin email change, bulk actions, non-English copy.
 ## Spec
 
 [`docs/email-otp-second-factor.md`](docs/email-otp-second-factor.md) — the cross-surface OTP spec,
-mirrored from `myfitness-trainer-webapp/docs/email-otp-second-factor.md`. The Phase 4 section is this
+mirrored from `myfitness-webapp/docs/email-otp-second-factor.md`. The Phase 4 section is this
 app's functional spec. Where the two copies disagree, the trainer-webapp copy wins and this one is
 re-synced.
 
