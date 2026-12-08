@@ -1,6 +1,6 @@
 # Email OTP second factor — requirements
 
-Status: agreed 2026-11-22. Applies to `myfitness-trainer-webapp`, both apps in `myfitness-mobileapp` (client, trainer), and `myfitness-api-backend`. Provider: Firebase project `myfitness-test`.
+Status: agreed 2026-11-22. Applies to `myfitness-webapp`, both apps in `myfitness-mobileapp` (client, trainer), and `myfitness-api-backend`. Provider: Firebase project `myfitness-test`.
 
 ## Scope
 
@@ -55,7 +55,7 @@ This section is the functional spec for the admin app; it does not describe UI i
 ## Repo impact summary
 
 - `myfitness-api-backend`: code issuance, mail in 12 locales, challenges, device trust, backup codes, claims, rules, admin action, tests.
-- `myfitness-trainer-webapp`: callable routes, post-sign-in gate, verify screen, Security settings card, email-change flow, 12-locale copy.
+- `myfitness-webapp`: callable routes, post-sign-in gate, verify screen, Security settings card, email-change flow, 12-locale copy.
 - `myfitness-mobileapp` (`packages/data`, `packages/design_system`, both apps): session OTP stage, code screen, Security settings, device id, 12-locale copy, contract DTOs.
 - `myfitness-admin-webapp` (future): status lookup, disable and trust revocation with audit.
 
@@ -99,7 +99,7 @@ Verification (2026-11-22): lint and build clean; root unit tests 387 passed / 23
 
 ## Phase 2 result — trainer webapp (2026-11-22)
 
-Implemented in `myfitness-trainer-webapp` (branch `offset-feature-01`, not deployed):
+Implemented in `myfitness-webapp` (branch `offset-feature-01`, not deployed):
 
 - Transport: `src/app/api/auth/otp/route.ts` is the single BFF forwarder. It accepts a closed action set (`status` | `start` | `verify` | `backup-code` | `trusted`), pins `app: 'web'`, requires a bearer token, and returns machine failure codes only (`unauthorized`, `stale`, `invalid`, `expired`, `locked`, `email-in-use`, `unavailable`, `failed`). Upstream prose never reaches the browser.
 - Client helpers: `src/lib/firebase/otp.ts` mirrors the OTP DTOs from contract 0.17.0 (published 2026-11-22; the webapp dependency stays pinned at 0.15.1 until a deliberate bump), plus the per-browser device id (`localStorage` `uppra-device-id`, 32 hex), the claims reader/gate predicate, the challenge cache (`sessionStorage` `uppra-otp-challenge:<purpose>`), and backup-code input normalisation. Switch to contract types once the pin moves.
@@ -173,7 +173,7 @@ Status: backend implemented 2026-12-05 on `offset-feature-01` (contract 0.21.0, 
 
 ### Admin app shape
 
-- App Router + TypeScript + Tailwind; Firebase web SDK for sign-in only. No direct Firestore access anywhere — every read and write goes through callables via a BFF route, mirroring `myfitness-trainer-webapp/src/app/api/auth/otp/route.ts`.
+- App Router + TypeScript + Tailwind; Firebase web SDK for sign-in only. No direct Firestore access anywhere — every read and write goes through callables via a BFF route, mirroring `myfitness-webapp/src/app/api/auth/otp/route.ts`.
 - Auth: Google popup, reject/resolve the role from the ID token claims (`role` or the `ops` alias, as `roleFromClaims` does) for routing UX only. A non-staff sign-in shows "this account is not authorised" and signs out. A callable `permission-denied` forces sign-out, because claims can change under a live session.
 - BFF `src/app/api/otp-admin/route.ts`: closed action set `status | disable | revoke`, bearer token required, machine failure codes only (`unauthorized`, `forbidden`, `not-found`, `invalid`, `unavailable`, `failed`); upstream prose never reaches the browser. One ID-token refresh-and-retry on 401, then sign-out.
 - Screens:
