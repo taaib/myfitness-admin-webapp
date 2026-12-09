@@ -148,7 +148,7 @@ Findings (no product changes):
 
 ## Phase 4 scope — myfitness-admin-webapp (2026-11-22)
 
-Status: backend implemented 2026-12-05 on `offset-feature-01` (contract 0.21.0, `adminGetOtpStatus`, revoke not-found alignment, `auditLogs` index) — deploys with the next offset push. Admin app not built; the repository exists with the spec copy + README only.
+Status: backend implemented 2026-12-05 on `offset-feature-01` (contract 0.21.0, `adminGetOtpStatus`, revoke not-found alignment, `auditLogs` index) and deployed to `myfitness-test`. Admin app not built; the repository exists with the spec copy + README only.
 
 ### Decisions
 
@@ -161,7 +161,7 @@ Status: backend implemented 2026-12-05 on `offset-feature-01` (contract 0.21.0, 
 
 ### Backend additions (implemented 2026-12-05 — contract 0.21.0)
 
-- Contract 0.21.0 (additive; 0.20.0 is already published with the OTP surface, and the clients' 0.15.1 pins plus the hand-mirrored mobile DTOs are unaffected):
+- Contract 0.21.0 (additive; 0.20.0 is already published with the OTP surface, and the clients' 0.25.0 pins are unaffected — the OTP DTOs remain hand-mirrored on mobile because the contract carries no OTP schema):
   - `AdminGetOtpStatusRequest { uid?; email? }` — exactly one; email resolved with Admin SDK `getUserByEmail`.
   - `AdminGetOtpStatusResponse { uid; email; emailVerified; accountCreatedAt; lastSignInAt; otp: { enabled; enabledAt; emailAtEnrollment; backupCodesRemaining }; devices: AdminOtpDevice[]; audit: AdminOtpAuditRow[] }`.
   - `AdminOtpDevice { deviceId; app: OtpAppSurface | null; createdAt; lastSeenAt; trustedUntil }`.
